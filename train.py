@@ -7,6 +7,7 @@ and results/history/<name>.json (loss per epoch, for the report figure).
 """
 
 import argparse
+import inspect
 import json
 import math
 from pathlib import Path
@@ -85,13 +86,14 @@ def main():
     val_loader = DataLoader(val_set, batch_size=args.batch_size, shuffle=False,
                             num_workers=args.num_workers)
 
+    # Only pass the hyperparameters this architecture actually takes, so one
+    # argument list can serve models with different __init__ signatures.
+    wanted = dict(vocab_size=train_set.vocab_size, context=args.context,
+                  emb_dim=args.emb_dim, hidden=args.hidden,
+                  n_layers=args.n_layers, dropout=args.dropout)
+    accepted = inspect.signature(MODELS[args.model]).parameters
     model = MODELS[args.model](
-        vocab_size=train_set.vocab_size,
-        context=args.context,
-        emb_dim=args.emb_dim,
-        hidden=args.hidden,
-        n_layers=args.n_layers,
-        dropout=args.dropout,
+        **{k: v for k, v in wanted.items() if k in accepted}
     ).to(device)
     n_params = sum(p.numel() for p in model.parameters() if p.requires_grad)
     print(f"{args.model}: {n_params:,} trainable parameters")

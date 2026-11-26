@@ -1,7 +1,6 @@
 from protgen.models.mlp import MLP
+from protgen.models.rnn import RNN
 
-# Every architecture you add later goes in here, so `--model rnn` works in
-# train.py without touching anything else.
-MODELS = {"mlp": MLP}
+MODELS = {"mlp": MLP, "rnn": RNN}
 
-__all__ = ["MLP", "MODELS"]
+__all__ = ["MLP", "RNN", "MODELS"]
