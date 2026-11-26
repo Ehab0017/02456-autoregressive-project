@@ -21,3 +21,5 @@ source hpc/env.sh   # uv on the PATH, caches off the home quota
 
 # Your training command, e.g.:
 # uv run python train.py
+
+uv run python train.py --model mlp --epochs 30 --batch-size 128
