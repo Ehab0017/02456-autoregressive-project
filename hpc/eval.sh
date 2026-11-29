@@ -22,4 +22,4 @@
 
 source hpc/env.sh
 
-uv run --group eval python eval/eval.py --samples results/sequences/guided_HU_lam10.csv --fold   
+uv run --group eval python eval/eval.py --samples results/sequences/guided_HU_lam50.csv --fold   
