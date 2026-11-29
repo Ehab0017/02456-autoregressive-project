@@ -36,10 +36,19 @@ class RNN(nn.Module):
         self.drop = nn.Dropout(dropout)
         self.head = nn.Linear(hidden, vocab_size)
 
-    def forward(self, x):
+    def features(self, x, state=None):
+        """x: (B, L) -> features (B, L, hidden), and the GRU state after x.
 
+        features[:, i] summarises the whole prefix x[:, :i+1]. Passing the
+        returned state back in continues the same sequence, which is what
+        step-by-step sampling needs.
+        """
         x = self.embedding(x)
-        x, _ = self.gru(x)
+        return self.gru(x, state)
+
+    def forward(self, x, state=None):
+
+        x, _ = self.features(x, state)
         x = self.drop(x)
 
         return self.head(x)
