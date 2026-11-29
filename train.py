@@ -16,7 +16,7 @@ import torch
 import torch.nn.functional as F
 from torch.utils.data import DataLoader
 
-from protgen.data import IGNORE_INDEX, ProteinDataset
+from protgen.data import FAMILIES, IGNORE_INDEX, ProteinDataset
 from protgen.models import MODELS
 
 ROOT = Path(__file__).resolve().parent
@@ -36,6 +36,13 @@ def loss_fn(logits, targets):
     )
 
 
+def forward(model, x, labels):
+    """Conditional models also take the family label; unconditional ones do not."""
+    if getattr(model, "conditional", False):
+        return model(x, labels)
+    return model(x)
+
+
 @torch.no_grad()
 def evaluate(model, loader, device):
     """Mean loss per *token*, not per batch.
@@ -45,10 +52,11 @@ def evaluate(model, loader, device):
     """
     model.eval()
     total, n_tokens = 0.0, 0
-    for x, x_shifted, _, _ in loader:
+    for x, x_shifted, labels, _ in loader:
         x, x_shifted = x.to(device), x_shifted.to(device)
+        logits = forward(model, x, labels.to(device))
         count = int((x_shifted != IGNORE_INDEX).sum())
-        total += loss_fn(model(x), x_shifted).item() * count
+        total += loss_fn(logits, x_shifted).item() * count
         n_tokens += count
     model.train()
     return total / n_tokens
@@ -68,6 +76,8 @@ def main():
     p.add_argument("--hidden", type=int, default=256)
     p.add_argument("--n-layers", type=int, default=2)
     p.add_argument("--dropout", type=float, default=0.1)
+    p.add_argument("--label-dropout", type=float, default=0.1,
+                   help="chance of hiding the family label (conditional models only)")
     p.add_argument("--seed", type=int, default=0)
     p.add_argument("--num-workers", type=int, default=0)
     args = p.parse_args()
@@ -90,7 +100,8 @@ def main():
     # argument list can serve models with different __init__ signatures.
     wanted = dict(vocab_size=train_set.vocab_size, context=args.context,
                   emb_dim=args.emb_dim, hidden=args.hidden,
-                  n_layers=args.n_layers, dropout=args.dropout)
+                  n_layers=args.n_layers, dropout=args.dropout,
+                  n_classes=len(FAMILIES), label_dropout=args.label_dropout)
     accepted = inspect.signature(MODELS[args.model]).parameters
     model = MODELS[args.model](
         **{k: v for k, v in wanted.items() if k in accepted}
@@ -108,10 +119,10 @@ def main():
     for epoch in range(1, args.epochs + 1):
         model.train()
         running, n_tokens = 0.0, 0
-        for x, x_shifted, _, _ in train_loader:
+        for x, x_shifted, labels, _ in train_loader:
             x, x_shifted = x.to(device), x_shifted.to(device)
 
-            loss = loss_fn(model(x), x_shifted)
+            loss = loss_fn(forward(model, x, labels.to(device)), x_shifted)
 
             optimizer.zero_grad(set_to_none=True)
             loss.backward()

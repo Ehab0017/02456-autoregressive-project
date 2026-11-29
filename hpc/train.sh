@@ -22,4 +22,4 @@ source hpc/env.sh   # uv on the PATH, caches off the home quota
 # Your training command, e.g.:
 # uv run python train.py
 
-uv run python sample_guided.py --family HPr --lam 20 50 --num 256
+uv run python sample_cfg.py --family HPr --w 0 1 2 3 5 10 20 50 --num 256

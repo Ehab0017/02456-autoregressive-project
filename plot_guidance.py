@@ -18,9 +18,9 @@ import matplotlib.pyplot as plt
 ROOT = Path(__file__).resolve().parent
 
 
-def collect(family, sequences_dir, eval_dir):
+def collect(family, sequences_dir, eval_dir, prefix="guided"):
     rows = []
-    for path in sorted(sequences_dir.glob(f"guided_{family}_lam*.csv")):
+    for path in sorted(sequences_dir.glob(f"{prefix}_{family}_lam*.csv")):
         samples = pd.read_csv(path)
         lam = float(samples["lam"].iloc[0])
 
@@ -39,17 +39,17 @@ def collect(family, sequences_dir, eval_dir):
         rows.append(row)
 
     if not rows:
-        raise SystemExit(f"no guided_{family}_lam*.csv in {sequences_dir}")
+        raise SystemExit(f"no {prefix}_{family}_lam*.csv in {sequences_dir}")
     return pd.DataFrame(rows).sort_values("lam").reset_index(drop=True)
 
 
-def plot(table, family, out):
+def plot(table, family, out, symbol="$\\lambda$"):
     fig, ax = plt.subplots(figsize=(5.2, 3.4))
 
     membership = ax.plot(table["lam"], table["frac_target"], marker="o",
                          markersize=4, linewidth=1.8, color="#1f77b4",
                          label=f"predicted {family}")
-    ax.set_xlabel("Guidance strength $\\lambda$")
+    ax.set_xlabel(f"Guidance strength {symbol}")
     ax.set_ylabel(f"Share predicted as {family}", color="#1f77b4")
     ax.set_ylim(0, 1.02)
     ax.tick_params(axis="y", labelcolor="#1f77b4")
@@ -81,17 +81,20 @@ def main():
     p.add_argument("--family", required=True)
     p.add_argument("--sequences", default="results/sequences")
     p.add_argument("--eval", default="results/eval")
+    p.add_argument("--prefix", default="guided",
+                   help="guided for classifier guidance, cfg for classifier-free")
     p.add_argument("--out", default=None)
     args = p.parse_args()
 
-    table = collect(args.family, ROOT / args.sequences, ROOT / args.eval)
-    out = Path(args.out) if args.out else ROOT / "results" / "figures" / f"guidance_{args.family}.pdf"
+    table = collect(args.family, ROOT / args.sequences, ROOT / args.eval, args.prefix)
+    stem = f"guidance_{args.prefix}_{args.family}"
+    out = Path(args.out) if args.out else ROOT / "results" / "figures" / f"{stem}.pdf"
 
     out.parent.mkdir(parents=True, exist_ok=True)
-    table.to_csv(out.parent / f"guidance_{args.family}.csv", index=False)
+    table.to_csv(out.parent / f"{stem}.csv", index=False)
 
     print(table.to_string(index=False, float_format=lambda v: f"{v:.3f}"))
-    plot(table, args.family, out)
+    plot(table, args.family, out, "$w$" if args.prefix == "cfg" else "$\\lambda$")
     print(f"\nwrote {out} and {out.with_suffix('.png')}")
 
 
